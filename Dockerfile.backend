@@ -1,0 +1,27 @@
+# 镜像是按照层次结构来构建的，每层都是基于上一层的，所以需要先指定一个基础镜像，在这个基础之上添加应用程序。
+FROM python:3.11-slim # 3.11表示python版本，slim表示linux系统版本
+
+# 设置工作目录（后续copy,RUN,CMD都是在这个目录下执行的）
+WORKDIR /app  # 相当于 cd /app
+
+# 安装系统依赖（sentence-transformers, PyMuPDF 等需要）
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装 Python 依赖
+COPY requirements.txt .
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 复制代码，复制到app目录里（相对路径，相对于当前文件所在的目录）
+COPY src/ src/
+COPY api/ api/
+COPY evaluation/ evaluation/
+COPY config.py .
+COPY data/ data/
+
+EXPOSE 8000
+
+#用当前镜像启动容器后，自动执行 python -m uvicorn ... 命令，拉起你的 Python Web 服务。只要服务正常运行，容器就会持续存活。
+CMD ["python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
